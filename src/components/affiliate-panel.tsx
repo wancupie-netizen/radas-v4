@@ -153,7 +153,7 @@ export function AffiliatePanel({ admin = false, accountName = '' }: { admin?: bo
       <div className="affiliate-actions"><button className="primary" type="submit">{busy?"Saving…":"Save product"}</button><button type="button" className="secondary" onClick={()=>setDraft(null)}>Cancel</button></div>
     </fieldset></form> : null;
   }
-  return <section className="affiliate-panel" aria-labelledby="affiliate-title">
+  return <section className="affiliate-panel" data-view={admin ? 'admin' : 'catalogue'} aria-labelledby="affiliate-title">
     <div className="affiliate-heading">{admin?<div><span className="eyebrow">CONTENT RESOURCES</span><h1 id="affiliate-title">Manage Products<span>.</span></h1><p>Choose a product and content type for your video.</p></div>:<WorkspaceGreeting name={accountName} affiliate id="affiliate-title"/>}<button className="secondary" disabled={busy || soldEditing} onClick={()=>void refresh()}>Refresh</button></div>
     {error && <p className="notice" role="alert">{error}</p>}
     {addedId && <p className="input-help" role="status">New product added successfully. It is shown at the top of the list.</p>}

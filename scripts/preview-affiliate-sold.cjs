@@ -3,10 +3,15 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
 (async()=>{
  const actor=randomUUID(),today=new Date().toISOString().slice(0,10);let loginCookie='',appBase='',mutations=0;
  const products=Array.from({length:12},(_,i)=>({id:randomUUID(),name:'Fixture Product '+String(i+1).padStart(2,'0'),imageUrl:'',category:'Home',priceSen:3300,commissionSen:330,url:'',reviewedOn:today,contentTypes:['UGC'],published:true,revision:1}));
+ // Visual edge cases only; these records never leave the local mock gateway.
+ Object.assign(products[1],{name:'Fixture long product name to check wrapping and full title access',category:'Beauty'});
+ Object.assign(products[2],{soldText:'0',soldCheckedOn:today});
+ Object.assign(products[3],{priceSen:1234567,commissionSen:123456,contentTypes:['Demonstrasi','Review','Unboxing','POV','UGC']});
  const gateway=http.createServer(async(req,res)=>{try{
-  if(req.url==='/fixture-login'){res.statusCode=302;res.setHeader('set-cookie',loginCookie+'; Path=/; HttpOnly; SameSite=Lax');res.setHeader('location',appBase+'/admin/products?af_view=sold');res.end();return;}
+  if(req.url.startsWith('/fixture-login')){const view=new URL(req.url,'http://127.0.0.1').searchParams.get('view');res.statusCode=302;res.setHeader('set-cookie',loginCookie+'; Path=/; HttpOnly; SameSite=Lax');res.setHeader('location',appBase+(view==='catalogue'?'/studio?tab=affiliate':view==='products'?'/admin/products':'/admin/products?af_view=sold'));res.end();return;}
   let raw='';for await(const c of req)raw+=c;res.setHeader('content-type','application/json');
   if(req.url.startsWith('/auth/v1/user')){res.end(JSON.stringify({id:actor,aud:'authenticated',role:'authenticated',email:'admin@fixture.invalid',email_confirmed_at:new Date().toISOString(),app_metadata:{provider:'email'},user_metadata:{name:'Fixture Admin'},created_at:new Date().toISOString()}));return;}
+  if(req.url==='/rest/v1/rpc/radas_v4_credit_snapshot'){res.end(JSON.stringify({balance:18,updatedAt:new Date().toISOString(),transactions:[]}));return;}
   if(req.url==='/rest/v1/rpc/radas_v4_affiliate_operation'){const p=JSON.parse(raw);res.end(JSON.stringify({admin:true,access:'allowed',products:products.map(x=>p.p_action==='list'?x:{...x,sourceNotes:'Fixture admin note'})}));return;}
   if(req.url==='/rest/v1/rpc/radas_v4_affiliate_sold_operation'){
    const p=JSON.parse(raw),product=products.find(x=>x.id===p.p_id);assert.ok(product);if(product.revision!==p.p_revision){res.statusCode=409;res.end(JSON.stringify({code:'P0001',message:'catalog_conflict'}));return;}
@@ -22,11 +27,12 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
  const token=Buffer.from(JSON.stringify({alg:'HS256',typ:'JWT'})).toString('base64url')+'.'+Buffer.from(JSON.stringify({sub:actor,role:'authenticated',aud:'authenticated',iat:Math.floor(Date.now()/1000),exp:Math.floor(Date.now()/1000)+3600})).toString('base64url')+'.Zml4dHVyZQ';
  const session={access_token:token,refresh_token:'fixture-refresh',token_type:'bearer',expires_at:Math.floor(Date.now()/1000)+3600,expires_in:3600,user:{id:actor}};
  loginCookie='sb-fyqvvkpzcwrmyozxlqkw-auth-token=base64-'+Buffer.from(JSON.stringify(session)).toString('base64url');
- const env={...process.env,NODE_OPTIONS:'--require '+JSON.stringify(preload),APP_URL:appBase,NEXT_PUBLIC_SUPABASE_URL:'https://fyqvvkpzcwrmyozxlqkw.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture-publishable',SUPABASE_SECRET_KEY:'fixture-secret',RADAS_FINALIZATION_ENABLED:'false',RADAS_CLEANUP_ENABLED:'false',RADAS_GENERATION_ENABLED:'false'};
+ const env={...process.env,NODE_OPTIONS:'--require '+JSON.stringify(preload),APP_URL:appBase,NEXT_PUBLIC_SUPABASE_URL:'https://fyqvvkpzcwrmyozxlqkw.supabase.co',NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY:'fixture-publishable',SUPABASE_SECRET_KEY:'fixture-secret',RADAS_FINALIZATION_ENABLED:'false',RADAS_CLEANUP_ENABLED:'false',RADAS_GENERATION_ENABLED:'false',RADAS_PAYMENTS_ENABLED:'false',RADAS_TELEGRAM_ENABLED:'false'};
  const proc=spawn(process.execPath,[require.resolve('next/dist/bin/next'),'start','--hostname','127.0.0.1','--port',String(port)],{cwd:process.cwd(),env,stdio:'pipe'});let logs='';proc.stdout.on('data',d=>logs+=d);proc.stderr.on('data',d=>logs+=d);
  try{
   for(let i=0;i<200&&!logs.includes('Ready');i++){if(proc.exitCode!==null)throw new Error(logs);await new Promise(r=>setTimeout(r,100));}assert.match(logs,/Ready/);
   const page=await fetch(appBase+'/admin/products?af_view=sold',{headers:{cookie:loginCookie}});assert.equal(page.status,200,logs);assert.match(await page.text(),/Manage Products/);
+  const catalogue=await fetch(appBase+'/studio?tab=affiliate',{headers:{cookie:loginCookie}});assert.equal(catalogue.status,200,logs);assert.match(await catalogue.text(),/data-view="catalogue"/);
   const endpoint=appBase+'/api/affiliate';let response=await fetch(endpoint+'?admin=1',{headers:{cookie:loginCookie}});assert.equal(response.status,200,logs);assert.equal((await response.json()).products.length,12);
   const update={id:products[0].id,revision:1,soldText:'10K+',soldCheckedOn:today};
   response=await fetch(endpoint,{method:'POST',headers:{cookie:loginCookie,origin:appBase,'content-type':'application/json'},body:JSON.stringify({action:'sold',product:update})});assert.equal(response.status,200,logs);assert.equal((await response.json()).products[0].soldText,'10K+');assert.equal(mutations,1);
@@ -36,7 +42,7 @@ const assert=require('node:assert/strict'),fs=require('node:fs'),path=require('n
   console.log('PASS actual next start SSR/auth cookie/admin API: manual K+ save/readback/clear and unauthenticated denial; mock gateway only, external HTTPS blocked');
   if(!process.argv.includes('--check')){
    Object.assign(products[0],{soldText:'10K+',soldCheckedOn:today});
-   console.log('PREVIEW_URL='+mock+'/fixture-login');console.log('LOCAL MOCK PRODUCTS ONLY. Close with Ctrl+C; preview changes are not saved to production.');
+   console.log('PREVIEW_URL='+mock+'/fixture-login');console.log('CUSTOMER_PREVIEW_URL='+mock+'/fixture-login?view=catalogue');console.log('ADMIN_PRODUCTS_PREVIEW_URL='+mock+'/fixture-login?view=products');console.log('LOCAL MOCK PRODUCTS ONLY. Close with Ctrl+C; preview changes are not saved to production.');
    await new Promise(resolve=>{process.once('SIGINT',resolve);process.once('SIGTERM',resolve);});
   }
  }finally{

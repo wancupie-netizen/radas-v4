@@ -95,3 +95,28 @@
  .affiliate-panel .affiliate-sold-table tr:not(:last-child){border-bottom:1px solid var(--line)}
  .affiliate-panel .affiliate-sold-table input{font-size:16px;min-width:0}
 }
+
+/* Compact customer catalogue only; admin editor and Sold table keep their layout. */
+.affiliate-panel[data-view=catalogue] .affiliate-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 14px; }
+.affiliate-panel[data-view=catalogue] .affiliate-card-body { padding: 14px; gap: 9px; }
+.affiliate-panel[data-view=catalogue] .affiliate-card-heading { gap: 8px; }
+.affiliate-panel[data-view=catalogue] .affiliate-card-heading h2 { font-size: 16px; line-height: 1.4; min-height: 2.8em; }
+.affiliate-panel[data-view=catalogue] .affiliate-category { font-size: 12px; }
+.affiliate-panel[data-view=catalogue] .affiliate-metrics { gap: 8px; }
+.affiliate-panel[data-view=catalogue] .affiliate-metrics > div { padding: 9px 8px; gap: 4px; }
+.affiliate-panel[data-view=catalogue] .affiliate-metrics dt { font-size: 11px; }
+.affiliate-panel[data-view=catalogue] .affiliate-metrics dd { font-size: 18px; }
+.affiliate-panel[data-view=catalogue] .affiliate-tags { gap: 5px; }
+.affiliate-panel[data-view=catalogue] .affiliate-tags span { padding: 4px 6px; }
+.affiliate-panel[data-view=catalogue] .affiliate-sold-badge { padding: 8px 10px; gap: 4px 8px; }
+.affiliate-panel[data-view=catalogue] .affiliate-sold-badge strong { font-size: 13px; }
+.affiliate-panel[data-view=catalogue] .affiliate-sold-badge span { font-size: 11px; }
+.affiliate-panel[data-view=catalogue] .affiliate-prompts { padding: 9px 10px; }
+.affiliate-panel[data-view=catalogue] .affiliate-prompts summary { font-size: 12px; }
+.affiliate-panel[data-view=catalogue] .affiliate-card-body > a.secondary { padding: 9px 10px; font-size: 13px; }
+@media (max-width: 1250px) { .affiliate-panel[data-view=catalogue] .affiliate-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (max-width: 900px) { .affiliate-panel[data-view=catalogue] .affiliate-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (max-width: 560px) {
+  .affiliate-panel[data-view=catalogue] .affiliate-grid { grid-template-columns: minmax(0, 1fr); }
+  .affiliate-panel[data-view=catalogue] .affiliate-card-body > a.secondary { min-height: 44px; display: grid; place-items: center; }
+}

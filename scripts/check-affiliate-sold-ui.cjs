@@ -19,7 +19,7 @@ function mount(file,name,props){const slots=[];let index=0,pending=[];
 const settle=()=>new Promise(r=>setImmediate(r));
 (async()=>{
  const day=load('src/lib/affiliate/sold.ts').soldToday();
- const base={id:randomUUID(),name:'Fixture Product',imageUrl:'',category:'Home',priceSen:3300,commissionSen:330,url:'',reviewedOn:day,contentTypes:['UGC'],published:true,revision:1};
+ const base={id:randomUUID(),name:'Fixture Product',imageUrl:'',category:'Home',priceSen:3300,commissionSen:330,url:'',reviewedOn:new Date().toISOString().slice(0,10),contentTypes:['UGC'],published:true,revision:1};
  const {ProductSold}=load('src/components/affiliate-sold-list.tsx');assert.equal(renderToStaticMarkup(ProductSold({product:base})), '');assert.equal(renderToStaticMarkup(ProductSold({product:{...base,soldText:'',soldCheckedOn:''}})), '');
  assert.match(renderToStaticMarkup(ProductSold({product:{...base,soldText:'0',soldCheckedOn:day}})),/0 sold/);assert.match(renderToStaticMarkup(ProductSold({product:{...base,soldText:'10K+',soldCheckedOn:day}})),/10K\+ sold/);
  let edits=[],saved=[],confirmed=false;
