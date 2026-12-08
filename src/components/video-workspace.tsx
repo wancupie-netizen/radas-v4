@@ -13,8 +13,17 @@ import { AffiliatePanel } from '@/components/affiliate-panel';
 import { requestJson, RequestError } from '@/lib/errors/client';
 import { readStudioTab, writeStudioTab, type StudioTab } from '@/lib/affiliate/location';
 import './studio-motion.css';
+import type { RecentVideo } from '@/lib/history/recent';
+import type { DashboardHistoryStatus, HistoryNavigation } from '@/lib/history/dashboard';
 export function VideoWorkspace({ accountEmail, accountName = '', initialCredits, generationEnabled, initialTab = 'video' }: { accountEmail: string; accountName?: string; initialCredits: CreditSnapshot; generationEnabled: boolean; initialTab?: StudioTab }) {
   const [credits, setCredits] = useState(initialCredits);
+  const [recentVideos, setRecentVideos] = useState<RecentVideo[]>([]);
+  const [historyStatus, setHistoryStatus] = useState<DashboardHistoryStatus>('loading');
+  const [historyNavigation, setHistoryNavigation] = useState<HistoryNavigation | null>(null);
+  function openHistory(id: string | null) {
+    setTab('video');
+    setHistoryNavigation(previous => ({ id, sequence: (previous?.sequence ?? 0) + 1 }));
+  }
   const [isPaymentAdmin, setIsPaymentAdmin] = useState(false);
   const [tab, setTabState] = useState<StudioTab>(initialTab);
   useEffect(()=>{
@@ -59,9 +68,9 @@ export function VideoWorkspace({ accountEmail, accountName = '', initialCredits,
       <div className="workspace">
         <div className="studio-motion" hidden={tab!=='video'}>
         <div className="page-heading"><WorkspaceGreeting email={accountEmail} onFindProducts={()=>setTab('affiliate')}/><span className="duration-badge">Omni Flash 1.2</span></div>
-        <VideoStudio credits={credits} generationEnabled={generationEnabled} onCreditsChanged={refreshCredits} />
+        <VideoStudio credits={credits} generationEnabled={generationEnabled} onCreditsChanged={refreshCredits} onHistoryChanged={setRecentVideos} onHistoryStatusChanged={setHistoryStatus} historyNavigation={historyNavigation} />
         </div>
-        {tab==='dashboard' && <DashboardPanel/>}
+        {tab==='dashboard' && <DashboardPanel accountEmail={accountEmail} accountName={accountName} credits={credits} history={recentVideos} historyStatus={historyStatus} onNavigate={setTab} onCredits={() => creditDialog.current?.showModal()} onTopUp={topUp} onHistory={openHistory}/>}
         {tab==='hooks-prompts' && <HooksPromptsPanel/>}
         {tab==='affiliate' && <AffiliatePanel accountName={accountName}/>}
         {logoutState.error && <p className="notice" role="alert">{logoutState.error}</p>}

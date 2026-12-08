@@ -14,14 +14,19 @@ import { recoverGeneration } from '@/lib/generations/recovery';
 import { canGenerateAgain, shouldPollGeneration, parseRequestedGeneration, type Generation } from '@/lib/generations/types';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { PRODUCT } from '@/lib/config';
+import type { DashboardHistoryStatus, HistoryNavigation } from '@/lib/history/dashboard';
 import type { CreditSnapshot } from '@/lib/credits/types';
 import { VIDEO_INPUT, validateImageFile, validatePrompt, type VideoMode, type VideoOrientation, type VideoResolution } from '@/lib/video/input';
 
 type SourceImage = { file: File; url: string; width: number; height: number };
 const STUDIO_DURATION_SECONDS = 15;
 
-export function VideoStudio({ credits, generationEnabled, onCreditsChanged }: { credits: CreditSnapshot; generationEnabled: boolean; onCreditsChanged: () => Promise<void> }) {
+export function VideoStudio({ credits, generationEnabled, onCreditsChanged, onHistoryChanged, onHistoryStatusChanged, historyNavigation }: { credits: CreditSnapshot; generationEnabled: boolean; onCreditsChanged: () => Promise<void>; onHistoryChanged?: (items: RecentVideo[]) => void; onHistoryStatusChanged?: (status: DashboardHistoryStatus) => void; historyNavigation?: HistoryNavigation | null }) {
   const [history, setHistory] = useState<RecentVideo[]>([]);
+  const [historyStatus, setHistoryStatus] = useState<DashboardHistoryStatus>('loading');
+  const historyPanel = useRef<HTMLDivElement>(null);
+  useEffect(() => { onHistoryChanged?.(history); }, [history, onHistoryChanged]);
+  useEffect(() => { onHistoryStatusChanged?.(historyStatus); }, [historyStatus, onHistoryStatusChanged]);
   useEffect(() => {
     const controller = new AbortController();
     let restoring = false;
@@ -30,13 +35,14 @@ export function VideoStudio({ credits, generationEnabled, onCreditsChanged }: { 
       restoring = true;
       try {
         const response = await fetch('/api/generations', { cache: 'no-store', signal: controller.signal });
-        if (!response.ok) return;
+        if (!response.ok) throw new Error('history_unavailable');
         const data = await response.json();
-        if (!controller.signal.aborted && Array.isArray(data.items)) setHistory(previous => {
+        if (!Array.isArray(data.items)) throw new Error('invalid_history');
+        if (!controller.signal.aborted) { setHistoryStatus('ready'); setHistory(previous => {
           const ids = new Set(data.items.map((item: RecentVideo) => item.id));
-          return pruneRecent([...data.items, ...previous.filter(item => !ids.has(item.id))], Date.now()).slice(0, 20);
-        });
-      } catch { /* Existing session history remains available during an outage. */ }
+          return pruneRecent([...data.items, ...previous.filter(item => !ids.has(item.id) && item.generation.videoState !== 'ready')], Date.now()).slice(0, 20);
+        }); }
+      } catch { if (!controller.signal.aborted) setHistoryStatus('unavailable'); /* Keep session history during an outage. */ }
       finally { restoring = false; }
     };
     void restore();
@@ -105,6 +111,12 @@ export function VideoStudio({ credits, generationEnabled, onCreditsChanged }: { 
     if (!item || Date.parse(item.generation.expiresAt) <= Date.now()) { setHistory(previous => pruneRecent(previous, Date.now())); return; }
     setSelectedHistoryId(id); previewPanel.current?.scrollIntoView({ block: 'nearest' });
   }
+
+  useEffect(() => {
+    if (!historyNavigation) return;
+    if (historyNavigation.id) selectHistory(historyNavigation.id);
+    else historyPanel.current?.scrollIntoView({ block: 'start' });
+  }, [historyNavigation]);
 
   useEffect(()=>{
     if(!generationEnabled){setRestorePhase('ready');return;}
@@ -311,5 +323,5 @@ export function VideoStudio({ credits, generationEnabled, onCreditsChanged }: { 
       </div>
       <div className="preview-footer"><span aria-hidden="true">↓</span><p>Download your video once it’s ready.<br /><span>Download your video before its expiry time.</span></p></div>
     </section>
-  </div><RecentHistory items={history} selectedId={selectedHistory?.id ?? null} onSelect={selectHistory} /></>;
+  </div><div ref={historyPanel}><RecentHistory items={history} selectedId={selectedHistory?.id ?? null} onSelect={selectHistory} /></div></>;
 }
