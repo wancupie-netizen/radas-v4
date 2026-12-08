@@ -125,7 +125,7 @@ const settle=()=>new Promise(r=>setImmediate(r));
   href=href.replace('tab=affiliate','tab=invalid');listeners.get('popstate').forEach(fn=>fn());ws.cycle();assert.ok(!hasAffiliate());
   nodes(ws.render()).find(n=>n.type.name==='WorkspaceGreeting').props.onFindProducts();ws.cycle();assert.ok(hasAffiliate());assert.ok(href.includes('tab=affiliate'));
   const payment=nodes(ws.render()).find(n=>n.type.name==='PaymentPanel');payment.props.onAdminResolved(true);ws.cycle();
-  assert.ok(nodes(ws.render()).some(n=>n.type==='a'&&n.props.href==='/admin/payments'));assert.match(words(ws.render()),/Credits: 8/);
+  assert.ok(nodes(ws.render()).some(n=>n.type==='a'&&n.props.href==='/admin/payments'));assert.match(words(nodes(ws.render()).find(n=>n.props.className==='credit-total')),/8 credits/);
   ws.unmount();assert.equal(listeners.size,0);
   console.log('PASS actual Studio tab refresh/back/forward, desktop/mobile navigation and greeting CTA, invalid tab fallback, no duplicate history, preserved filters/hash/credits/Profile access');
   // Reproduce the reported browser history with workspace + catalogue listeners mounted together.

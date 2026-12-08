@@ -36,8 +36,8 @@ function workspaceHarness(){const slots=[];let index=0;const fakeReact={...React
 }
 const originalWindow=global.window;let workspaceUrl=new URL('https://video.radas.my/studio');
 global.window={location:{get href(){return workspaceUrl.href;},get pathname(){return workspaceUrl.pathname;},get search(){return workspaceUrl.search;},get hash(){return workspaceUrl.hash;}},history:{state:null,pushState(_state,_title,url){workspaceUrl=new URL(url,workspaceUrl);}}};
-const ws=workspaceHarness();let tree=ws.render();const greet=nodes(tree).find(n=>n.type===greeting.WorkspaceGreeting);assert.ok(greet);assert.equal(greet.props.email,'private@example.com');assert.equal(greet.props.name,undefined);assert.equal(words(nodes(tree).find(n=>n.type==='header')), 'Create VideoCredits: 55Top Up');
-greet.props.onFindProducts();tree=ws.render();const panel=nodes(tree).find(n=>n.type===ws.AffiliatePanel);assert.ok(panel);assert.equal(panel.props.accountName,'Wan Sufi');assert.equal(panel.props.balance,undefined);assert.equal(workspaceUrl.searchParams.get('tab'),'affiliate');assert.equal(words(nodes(tree).find(n=>n.type==='header')),'Affiliate ProductsCredits: 55Top Up');assert.ok(nodes(tree).some(n=>n.type==='a'&&n.props.href==='/updates'));
+const ws=workspaceHarness();let tree=ws.render();const greet=nodes(tree).find(n=>n.type===greeting.WorkspaceGreeting);assert.ok(greet);assert.equal(greet.props.email,'private@example.com');assert.equal(greet.props.name,undefined);assert.equal(words(nodes(tree).find(n=>n.type==='header')), 'Create Video');
+greet.props.onFindProducts();tree=ws.render();const panel=nodes(tree).find(n=>n.type===ws.AffiliatePanel);assert.ok(panel);assert.equal(panel.props.accountName,'Wan Sufi');assert.equal(panel.props.balance,undefined);assert.equal(workspaceUrl.searchParams.get('tab'),'affiliate');assert.equal(words(nodes(tree).find(n=>n.type==='header')),'Affiliate Products');assert.ok(nodes(tree).some(n=>n.type==='a'&&n.props.href==='/updates'));
 // Profile uses only the server-resolved payment permission, shared with Top Up.
 const paymentNode=nodes(ws.render()).find(n=>n.type?.name==='PaymentPanel');
 const profileLinks=()=>nodes(nodes(ws.render()).find(n=>n.type==='dialog'&&n.props['aria-labelledby']==='profile-title')).filter(n=>n.type==='a'&&n.props.href==='/admin/payments');
@@ -45,6 +45,24 @@ assert.equal(profileLinks().length,0);
 paymentNode.props.onAdminResolved(true);assert.equal(profileLinks().length,1);assert.equal(words(profileLinks()[0]),'Review Payments↗');
 paymentNode.props.onAdminResolved(false);assert.equal(profileLinks().length,0);
 assert.equal(nodes(ws.render()).filter(n=>n.type==='button'&&words(n)==='Profile').length,2);
+// Account controls keep their original dialog references and logout action in both layouts.
+const current=ws.render(),aside=nodes(current).find(n=>n.type==='aside');
+assert.doesNotMatch(words(aside),/WORKSPACE|START WITH RM8|60 video credits|Top up whenever/);
+const group=nodes(aside).find(n=>n.props.className==='nav-group'&&words(n).startsWith('ACCOUNT'));
+assert.deepEqual(nodes(group).filter(n=>n.type==='button').map(n=>words(n).replace(/^[◈＋]/,'')),['Credits','Top Up','Profile','Logout']);
+const mobile=nodes(current).find(n=>n.props.className==='mobile-account');
+assert.deepEqual(nodes(mobile).filter(n=>n.type==='button').map(words),['Credits','Top Up','Profile','Logout']);
+for(const scope of [group,mobile]){
+ for(const [label,title] of [['Credits','credit-title'],['Top Up','topup-title'],['Profile','profile-title']]){
+  const dialog=nodes(current).find(n=>n.type==='dialog'&&n.props['aria-labelledby']===title);
+  let opened=0;dialog.props.ref.current={showModal(){opened++;}};
+  nodes(scope).find(n=>n.type==='button'&&words(n).endsWith(label)).props.onClick();assert.equal(opened,1);
+ }
+ const form=nodes(scope).find(n=>n.type==='form');assert.equal(typeof form.props.action,'function');
+ assert.equal(nodes(form).find(n=>n.type==='button').props.type,'submit');
+}
+assert.equal(nodes(current).find(n=>n.type==='header').props.children.type,'span');
+console.log('PASS compact desktop ACCOUNT order, mobile account actions, shared dialog handlers and logout forms; title-only header and no package card');
 console.log('PASS admin Profile shortcut, default/user hidden, revoked permission hidden, shared desktop/mobile Profile');
 console.log('PASS personalized greeting, missing/invalid name fallback, React escaping, affiliate copy, real CTA tab navigation and preserved credit/header/support props');
 
