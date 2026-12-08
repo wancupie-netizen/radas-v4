@@ -83,3 +83,15 @@ body{-webkit-font-smoothing:antialiased;font-weight:400}h1{font-weight:600;lette
 @media (max-width: 820px) {
   .mobile-account { flex-wrap: wrap; gap: 6px 18px; }
 }
+
+/* Keep the desktop menu visible while the workspace scrolls. */
+@media (min-width: 821px) {
+  .sidebar {
+    position: sticky;
+    top: 0;
+    align-self: start;
+    height: 100vh;
+    height: 100dvh;
+    overflow-y: auto;
+  }
+}
