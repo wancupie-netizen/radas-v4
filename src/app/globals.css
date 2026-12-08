@@ -95,3 +95,7 @@ body{-webkit-font-smoothing:antialiased;font-weight:400}h1{font-weight:600;lette
     overflow-y: auto;
   }
 }
+
+/* Remove the sidebar and header dividers; retain panel borders. */
+.sidebar { border-right: 0; }
+.topbar { border-bottom: 0; }
