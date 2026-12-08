@@ -61,3 +61,20 @@ body{-webkit-font-smoothing:antialiased;font-weight:400}h1{font-weight:600;lette
 
 /* Allow the Updates & Support link to wrap on small screens. */
 .mobile-workspace-nav{flex-wrap:wrap}
+
+/* Compact labels for desktop sidebar controls. */
+.sidebar .nav-item,
+.sidebar .package-card button {
+  font-size: 13px;
+}
+
+/* Compact vertical spacing in the desktop sidebar only. */
+@media (min-width: 821px) {
+  .sidebar { gap: 28px; }
+  .sidebar .nav-group { gap: 6px; }
+  .sidebar .nav-item,
+  .sidebar .package-card button {
+    padding-top: 10px;
+    padding-bottom: 10px;
+  }
+}
