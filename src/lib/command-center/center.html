@@ -751,22 +751,35 @@
       *{transition:none!important}
     }
     /* ---------- Isteri Malam Video List ---------- */
-    .isteri-video-list{display:flex;flex-direction:column;gap:12px}
-    .isteri-video-row{border:1px solid var(--line);border-radius:12px;padding:16px;background:var(--surface)}
-    .isteri-video-head{display:flex;justify-content:space-between;align-items:start;gap:14px;flex-wrap:wrap}
-    .isteri-video-main{min-width:0;flex:1 1 220px}
+    .isteri-video-list{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+    .isteri-video-list>.empty{grid-column:1/-1}
+    .isteri-video-row{min-width:0;display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden;background:var(--surface)}
+    .isteri-video-head{display:flex;flex-direction:column;gap:12px;padding:12px;min-width:0}
+    .isteri-video-main{min-width:0;width:100%}
     .isteri-video-title{font-size:15px;font-weight:700;overflow-wrap:anywhere;margin:7px 0}
-    .video-posting{display:flex;flex-wrap:wrap;align-items:center;gap:4px 14px;margin-top:8px;font-size:13px}
-    .video-posting label{display:inline-flex;align-items:center;gap:5px;min-height:28px;cursor:pointer}
+    .video-posting{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:2px 8px;margin-top:8px;font-size:12px}
+    .video-posting>span{grid-column:1/-1;color:var(--muted)}
+    .video-posting label{display:inline-flex;align-items:center;gap:5px;min-height:32px;cursor:pointer}
     .video-posting input{width:16px;height:16px;margin:0;accent-color:var(--navy)}
-    .isteri-video-url{font-size:12px;color:var(--muted);overflow-wrap:anywhere}
-    .isteri-video-actions{display:flex;gap:7px;flex-wrap:wrap;align-items:center}
+    .isteri-video-url{display:block;font-size:11px;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+    .isteri-video-actions{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;width:100%}
+    .isteri-video-actions .icon-btn{min-width:0;min-height:36px;font-size:12px;padding:7px 8px;text-align:center}
     .isteri-video-actions a{text-decoration:none}
-    .isteri-video-preview{margin-top:16px}
-    .isteri-video-player{display:block;width:100%;max-width:640px;aspect-ratio:16/9;border:0;border-radius:10px;background:#101827;margin:auto}
-    .isteri-video-player.vertical{max-width:320px;aspect-ratio:9/16}
+    .isteri-video-poster{order:-1;position:relative;display:grid;place-items:center;isolation:isolate;width:100%;aspect-ratio:16/9;border:0;background:linear-gradient(145deg,#163a6b,#101827);color:#fff;cursor:pointer;font:inherit;padding:0;overflow:hidden}
+    .isteri-video-poster.vertical{aspect-ratio:9/16}
+    .isteri-video-poster img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;background:#101827;z-index:-1}
+    .isteri-video-play{display:grid;place-items:center;width:48px;height:48px;border:1px solid #ffffffb3;border-radius:50%;background:#101827b3;font-size:23px}
+    .isteri-video-source{position:absolute;bottom:12px;left:8px;right:8px;font-size:12px;text-align:center;text-shadow:0 1px 4px #000;background:#101827b3;border-radius:6px;padding:4px}
+    .isteri-video-poster:focus-visible{outline:3px solid var(--blue);outline-offset:-4px}
+    .isteri-video-preview{order:-1;min-width:0}
+    .isteri-video-preview .isteri-video-help{padding:0 10px}
+    .isteri-video-player{display:block;width:100%;aspect-ratio:16/9;border:0;background:#101827;object-fit:contain}
+    .isteri-video-player.vertical{aspect-ratio:9/16}
     .isteri-video-help{font-size:12px;color:var(--muted);margin:10px 0 0}
     .isteri-video-error{font-size:13px;font-weight:600;color:var(--danger);margin:10px 0}
+    @media(max-width:1000px){.isteri-video-list{grid-template-columns:repeat(3,minmax(0,1fr))}}
+    @media(max-width:760px){.isteri-video-list{grid-template-columns:repeat(2,minmax(0,1fr))}}
+    @media(max-width:560px){.isteri-video-list{grid-template-columns:minmax(0,1fr)}.isteri-video-actions .icon-btn{min-height:44px}.video-posting label{min-height:44px}}
     .produk-tab-row{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin:0 0 18px}
     .produk-tab-button{border:1px solid var(--line-strong);background:#fff;color:var(--text-2);padding:8px 14px;border-radius:9px;font-size:13px;font-weight:600;cursor:pointer}
     .produk-tab-button.active{background:var(--navy);border-color:var(--navy);color:#fff}
@@ -3391,18 +3404,20 @@
 
     function closeIsteriVideoPreview(){
       if(!activeIsteriPreview) return;
-      const {box,button} = activeIsteriPreview;
+      const {box,button,poster} = activeIsteriPreview;
       box.replaceChildren(); box.hidden = true;
+      poster.hidden = false;
       button.textContent = "Preview"; button.setAttribute("aria-expanded","false");
       activeIsteriPreview = null;
     }
 
-    function showIsteriVideoPreview(info,box,button){
+    function showIsteriVideoPreview(info,box,button,poster){
       const wasOpen = activeIsteriPreview && activeIsteriPreview.box === box;
       closeIsteriVideoPreview();
       if(wasOpen) return;
       box.hidden = false; button.textContent = "Close Preview"; button.setAttribute("aria-expanded","true");
-      activeIsteriPreview = {box,button};
+      poster.hidden = true;
+      activeIsteriPreview = {box,button,poster};
       const help = document.createElement("p"); help.className = "isteri-video-help";
       help.textContent = "If the preview is blocked, unavailable or requires login, use the Open button. Previews load from the original source.";
       if(info.type === "link"){
@@ -3423,6 +3438,25 @@
         box.append(player);
       }
       box.append(help);
+    }
+
+    function makeIsteriVideoPoster(info,title,preview){
+      const poster = document.createElement("button");
+      poster.type = "button"; poster.className = "isteri-video-poster"+(info.vertical ? " vertical" : "");
+      poster.setAttribute("aria-label","Preview "+title);
+      const play = document.createElement("span"); play.className = "isteri-video-play"; play.textContent = "▷"; play.setAttribute("aria-hidden","true");
+      const source = document.createElement("span"); source.className = "isteri-video-source"; source.textContent = info.label;
+      // Only canonical YouTube IDs form image URLs. Other sources remain click-only.
+      if(info.key.startsWith("youtube:")){
+        const image = document.createElement("img"); image.alt = ""; image.loading = "lazy"; image.decoding = "async";
+        image.referrerPolicy = "no-referrer";
+        image.addEventListener("error",()=>{ image.hidden = true; });
+        image.src = "https://i.ytimg.com/vi/"+info.key.slice(8)+"/hqdefault.jpg";
+        poster.append(image);
+      }
+      poster.append(play,source);
+      poster.addEventListener("click",()=>{ preview.click(); preview.focus(); });
+      return poster;
     }
 
     function persistIsteriVideos(next){
@@ -3489,12 +3523,14 @@
         const badge = document.createElement("span"); badge.className = "tag"; badge.textContent = info.label;
         const title = document.createElement("h3"); title.className = "isteri-video-title"; title.textContent = item.title || info.fallback;
         const url = document.createElement("div"); url.className = "isteri-video-url"; url.textContent = info.url;
+        url.title = info.url;
         main.append(badge,title,url,videoPostingControls(item));
         const actions = document.createElement("div"); actions.className = "isteri-video-actions";
         const preview = document.createElement("button"); preview.type = "button"; preview.className = "icon-btn";
         preview.textContent = "Preview"; preview.setAttribute("aria-expanded","false");
         const box = document.createElement("div"); box.className = "isteri-video-preview"; box.hidden = true;
-        preview.addEventListener("click",()=>showIsteriVideoPreview(info,box,preview));
+        const poster = makeIsteriVideoPoster(info,item.title || info.fallback,preview);
+        preview.addEventListener("click",()=>showIsteriVideoPreview(info,box,preview,poster));
         const open = document.createElement("a"); open.className = "icon-btn"; open.textContent = "Open";
         open.href = info.url; open.target = "_blank"; open.rel = "noopener noreferrer"; open.setAttribute("aria-label","Open "+(item.title || info.fallback));
         const edit = document.createElement("button"); edit.type = "button"; edit.className = "icon-btn"; edit.textContent = "Edit";
@@ -3508,7 +3544,7 @@
           document.getElementById("isteriVideoMessage").textContent = "Video link removed from the list.";
           renderIsteriVideos();
         });
-        actions.append(preview,open,edit,remove); head.append(main,actions); row.append(head,box); list.append(row);
+        actions.append(preview,open,edit,remove); head.append(main,actions); row.append(head,box,poster); list.append(row);
       });
       if(!valid){
         const empty = document.createElement("div"); empty.className = "empty";
