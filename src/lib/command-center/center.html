@@ -795,6 +795,22 @@
     .produk-add-form textarea{min-height:120px;resize:vertical}
     .produk-add-form .produk-form-actions{display:flex;justify-content:flex-end;gap:8px;flex-wrap:wrap}
     [hidden]{display:none!important}
+
+    #planner{padding:14px;margin-bottom:18px}
+    #planGrid{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:5px;text-align:center;font-size:13px}
+    #planGrid button{border:1px solid #dae2eb;border-radius:9px;padding:8px;min-height:100px;text-align:left;display:flex;flex-direction:column;gap:5px;color:var(--navy);cursor:pointer;font:inherit;overflow:hidden}
+    #planGrid small{display:block;max-width:100%;white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+    #planGrid button:hover,#planGrid .today{outline:2px solid #2877e3}
+    .planBar{display:flex;align-items:center;justify-content:center;gap:6px;flex-wrap:wrap;margin:10px 0}
+    .planBar span,.planBar .tab,.planBox button{padding:8px 11px;border-radius:9px;font-size:13px}
+    .emptyDay{background:white}.waiting{background:#fff2c3}.finished{background:#d5f5e3}.late{background:#ffe0df}
+    .planBox{padding:20px;overflow-wrap:anywhere;max-height:88dvh;overflow:auto}
+    .planBox label,.planBox article{display:block;margin:14px 0;font-size:14px}
+    .planBox article{white-space:pre-wrap;border-bottom:1px solid #ddd;padding-bottom:12px}
+    .planBox input,.planBox textarea,.planBox select{display:block;width:100%;font:inherit;padding:10px;margin-top:5px;border:1px solid #cdd7e4;border-radius:8px}
+    .planBox button:disabled{opacity:.4;cursor:default}
+    nav.tabs .tab,#projectTitle{overflow-wrap:anywhere;max-width:100%}
+    @media(max-width:600px){#planner{padding:5px}#planGrid{gap:3px}#planGrid button{padding:4px 2px;min-height:76px}#planGrid small{font-size:10px}}
   </style>
 </head>
 <body>
@@ -825,7 +841,7 @@
       <div>
         <div class="eyebrow">Current Project</div>
         <div class="project-title-row">
-          <h2 id="projectTitle">RADAS</h2>
+          <h2 id="projectTitle">RADAS</h2><button type="button" id="generalContent" class="dexsato-content-link" hidden>Content List</button>
           <button type="button" class="radas-products-link" id="radasProductsLink" onclick="switchRadasView('products')" hidden>100 Products</button>
           <button type="button" class="radas-note-link" id="radasNoteLink" onclick="switchRadasView('notes')" hidden>Notes</button>
           <button type="button" class="dexsato-content-link" id="radasContentLink" onclick="switchRadasView('content')" hidden>Content List</button>
@@ -843,6 +859,16 @@
     </section>
 
 
+    <section id="planner" class="card" hidden>
+      <div class="planBar"><button class="tab" onclick="moveMonth(-1)" aria-label="Previous month">‹</button>
+        <strong id="planMonth" aria-live="polite"></strong>
+        <button class="tab" onclick="moveMonth(1)" aria-label="Next month">›</button>
+        <button class="tab" onclick="moveMonth(0)">Today</button></div>
+      <div id="planGrid"></div>
+      <div class="planBar"><span class="waiting">Pending</span><span class="finished">Done</span><span class="late">Overdue</span></div>
+    </section>
+    <dialog id="planDialog" class="planBox"></dialog>
+    <dialog id="tabDialog" class="planBox"></dialog>
     <section class="card" id="produkWorkspaceCard" style="margin-bottom:18px" hidden>
       <div class="content-list-shell">
         <div class="note-toolbar">
@@ -940,7 +966,7 @@
         <div class="note-toolbar">
           <div>
             <div class="eyebrow">RADAS Content Workspace</div>
-            <h2>Content List</h2>
+            <h2>Notes</h2>
           </div>
           <div class="note-actions">
             <button type="button" class="btn btn-primary" onclick="openRadasContentEditor()">+ Add Note</button>
@@ -955,7 +981,7 @@
         <div class="note-toolbar">
           <div>
             <div class="eyebrow">DexSato Content Workspace</div>
-            <h2>Content List</h2>
+            <h2>Notes</h2>
           </div>
           <div class="note-actions">
             <button type="button" class="btn btn-primary" onclick="openDexsatoNoteEditor()">+ Add Note</button>
@@ -970,7 +996,7 @@
         <div class="note-toolbar">
           <div>
             <div class="eyebrow">Isteri Malam Content Workspace</div>
-            <h2>Content List</h2>
+            <h2>Notes</h2>
           </div>
           <div class="note-actions">
             <button type="button" class="btn btn-primary" onclick="openIsteriNoteEditor()">+ Add Note</button>
@@ -2567,6 +2593,7 @@
     });
 
     function projectName(key){
+      if(state.projects[key]?.tabLabel) return state.projects[key].tabLabel;
       if(key === "produk") return "Products";
       if(key === "isteri") return "Isteri Malam";
       if(key === "radas") return "RADAS";
@@ -2602,12 +2629,171 @@
       render();
     }
 
-    function renderTabs(){
-      ["radas","biscotto","dexsato","weight","isteri","produk"].forEach(project=>{
-        const button = document.getElementById("tab-" + project);
-        button.classList.toggle("active", state.activeProject === project);
-      });
+    const planEl = id => document.getElementById(id);
+    const tabsDialog = planEl("tabDialog"), dayDialog = planEl("planDialog");
+    const baseTabs = Array.from(document.querySelectorAll("nav.tabs .tab"), b=>b.id.slice(4));
+    function planButton(label, action, primary=false){
+      const b = document.createElement("button");
+      b.type = "button";
+      b.className = primary ? "btn btn-primary" : "tab";
+      b.textContent = label;
+      b.onclick = action;
+      return b;
     }
+    function renderTabs(){
+      const nav = document.querySelector("nav.tabs");
+      state.tabOrder ??= [...baseTabs];
+      if(!state.tabOrder.includes(state.activeProject)) state.activeProject = state.tabOrder[0];
+      nav.replaceChildren();
+      for(const key of state.tabOrder){
+        const b = planButton(projectName(key),()=>switchProject(key));
+        b.id = "tab-"+key;
+        b.classList.toggle("active",key===state.activeProject);
+        nav.append(b);
+      }
+      nav.append(planButton("+ Tab",()=>editTab()),planButton("Manage tabs",manageTabs));
+    }
+    function editTab(key){
+      tabsDialog.innerHTML = '<form><h2>'+(key?"Rename tab":"Add project tab")+'</h2><label>Tab name<input required maxlength="48" name="label"></label><button class="btn btn-primary">Save</button></form>';
+      const form = tabsDialog.querySelector("form"), field = form.elements.label;
+      field.value = key ? projectName(key) : "";
+      form.append(planButton("Cancel",()=>tabsDialog.close()));
+      field.oninput = ()=>field.setCustomValidity("");
+      form.onsubmit = e=>{
+        e.preventDefault();
+        const name = field.value.trim();
+        if(!name || Object.keys(state.projects).some(k=>k!==key && projectName(k).toLowerCase()===name.toLowerCase())){
+          field.setCustomValidity("Enter a unique name. Check removed tabs too.");
+          return field.reportValidity();
+        }
+        if(!key){
+          key = "custom-"+makeId();
+          state.projects[key] = {focus:"",target:"",tasks:[]};
+          state.tabOrder.push(key);
+        }
+        state.projects[key].tabLabel = name;
+        tabsDialog.close();
+        switchProject(key);
+      };
+      if(!tabsDialog.open) tabsDialog.showModal();
+      field.focus();
+    }
+    function manageTabs(){
+      tabsDialog.innerHTML = "<h2>Manage tabs</h2>";
+      const order = state.tabOrder;
+      function refresh(){ saveState(); render(); manageTabs(); }
+      for(const key of [...order,...Object.keys(state.projects).filter(k=>!order.includes(k))]){
+        const row = document.createElement("article"), index = order.indexOf(key);
+        row.textContent = projectName(key)+" ";
+        if(index<0){
+          row.append(planButton("Restore",()=>{order.push(key);refresh()}));
+        }else{
+          for(const delta of [-1,1]){
+            const b = planButton(delta<0?"↑":"↓",()=>{
+              order.splice(index,1);order.splice(index+delta,0,key);refresh();
+            });
+            b.disabled = !order[index+delta];
+            b.setAttribute("aria-label",delta<0?"Move up":"Move down");
+            row.append(b);
+          }
+          const remove = planButton("Remove",()=>{
+            if(!confirm("Remove "+projectName(key)+" from the tab bar? All records will be kept.")) return;
+            order.splice(index,1);
+            if(state.activeProject===key) switchProject(order[0]);
+            refresh();
+          });
+          remove.disabled = order.length===1;
+          row.append(planButton("Rename",()=>editTab(key)),remove);
+        }
+        tabsDialog.append(row);
+      }
+      tabsDialog.append(planButton("Close",()=>tabsDialog.close(),true));
+      if(!tabsDialog.open) tabsDialog.showModal();
+    }
+
+    let monthCursor = new Date();
+    function moveMonth(delta){
+      monthCursor = delta ? new Date(monthCursor.getFullYear(),monthCursor.getMonth()+delta,1) : new Date();
+      renderPlanner();
+    }
+    function renderPlanner(){
+      const key = state.activeProject, project = state.projects[key];
+      const dedicated = ["radas","dexsato","isteri"].includes(key);
+      const link = planEl("generalContent");
+      link.hidden = dedicated;
+      link.classList.toggle("active",!!project.showCalendar);
+      const visible = dedicated ? state[key+"View"]==="content" : project.showCalendar;
+      planEl("planner").hidden = !visible;
+      if(!visible) return;
+      const y = monthCursor.getFullYear(), m = monthCursor.getMonth(), today = toLocalISO(new Date());
+      planEl("planMonth").textContent = monthCursor.toLocaleDateString("en-GB",{month:"long",year:"numeric"});
+      const grid = planEl("planGrid");
+      grid.innerHTML = "Mon Tue Wed Thu Fri Sat Sun".split(" ").map(d=>"<b>"+d+"</b>").join("");
+      const offset = (new Date(y,m,1).getDay()+6)%7;
+      for(let d=1;d<=new Date(y,m+1,0).getDate();d++){
+        const date = toLocalISO(new Date(y,m,d)), items = project.calendar?.[date] || [];
+        const cell = planButton("",()=>openDay(date));
+        if(d===1) cell.style.gridColumnStart = offset+1;
+        cell.className = !items.length?"emptyDay":items.every(n=>n.done)?"finished":date<today?"late":"waiting";
+        if(date===today) cell.classList.add("today");
+        cell.textContent = d;
+        cell.title = [date,...items.map(n=>n.title)].join("\n");
+        cell.setAttribute("aria-label",cell.title);
+        for(const item of items.slice(0,2)){
+          const line = document.createElement("small");
+          line.textContent = (item.done?"✓ ":"")+item.title;
+          cell.append(line);
+        }
+        if(items.length>2) cell.append("+"+(items.length-2));
+        grid.append(cell);
+      }
+    }
+    function openDay(date){
+      const project = state.projects[state.activeProject];
+      const items = project.calendar?.[date] || [];
+      function commit(next){
+        project.calendar ??= {};
+        if(next.length) project.calendar[date] = next;
+        else delete project.calendar[date];
+        saveState();renderPlanner();openDay(date);
+      }
+      function editor(index){
+        const item = items[index] || {};
+        dayDialog.innerHTML = '<form><h2>'+date+'</h2><label>Title<input name="headline" required maxlength="240"></label><label>Hook<textarea name="hook"></textarea></label><label>Notes<textarea rows="5" name="notes"></textarea></label><label>Status<select name="status"><option>Pending</option><option>Done</option></select></label><button class="btn btn-primary">Save</button></form>';
+        const form = dayDialog.querySelector("form"), fields = form.elements;
+        fields.headline.value = item.title || "";
+        fields.hook.value = item.hook || "";
+        fields.notes.value = item.notes || "";
+        fields.status.selectedIndex = item.done ? 1 : 0;
+        fields.headline.pattern = ".*\\S.*";
+        form.append(planButton("Cancel",()=>openDay(date)));
+        form.onsubmit = e=>{
+          e.preventDefault();
+          const next = items.slice();
+          next[index] = {title:fields.headline.value.trim(),hook:fields.hook.value,notes:fields.notes.value,done:fields.status.selectedIndex===1};
+          commit(next);
+        };
+        fields.headline.focus();
+      }
+      dayDialog.innerHTML = "<h2>"+date+"</h2>";
+      items.forEach((item,i)=>{
+        const row = document.createElement("article"), title = document.createElement("strong");
+        title.textContent = item.title;
+        row.append(title,"\n"+(item.hook?"Hook — "+item.hook+"\n":"")+item.notes+"\n",
+          planButton(item.done?"✓ Done":"Pending",()=>commit(items.map((v,j)=>i===j?{...v,done:!v.done}:v)),true),
+          planButton("Edit",()=>editor(i)),planButton("Delete",()=>{
+            if(confirm("Delete "+item.title+"?")) commit(items.filter((_,j)=>i!==j));
+          }));
+        dayDialog.append(row);
+      });
+      dayDialog.append(planButton("+ Add Content",()=>editor(items.length),true),planButton("Close",()=>dayDialog.close()));
+      if(!dayDialog.open) dayDialog.showModal();
+    }
+    planEl("generalContent").onclick = ()=>{
+      const p = state.projects[state.activeProject];
+      p.showCalendar = !p.showCalendar;
+      saveState(); renderPlanner();
+    };
 
     function renderHeader(){
       document.getElementById("projectTitle").textContent = projectName(state.activeProject);
@@ -2698,7 +2884,7 @@
       if(!active) return;
 
       const current = activeProdukCategory();
-      document.getElementById("projectTitle").textContent = "Products";
+      document.getElementById("projectTitle").textContent = projectName("produk");
       document.getElementById("produkWorkspaceTitle").textContent = current ? current.name : "Products";
       const tabs = document.getElementById("produkTabs");
       tabs.className = "produk-tab-row";
@@ -2822,6 +3008,7 @@
     }
     function render(){
       renderTabs();
+      renderPlanner();
       renderHeader();
       renderSummary();
       renderTasks();
@@ -2839,6 +3026,7 @@
       if(view !== "dashboard" && view !== "products" && view !== "notes" && view !== "content") return;
       state.radasView = view;
       saveState();
+      renderPlanner();
       renderRadasProducts();
     }
 
@@ -3179,6 +3367,7 @@
       if(view !== "dashboard" && view !== "content") return;
       state.dexsatoView = view;
       saveState();
+      renderPlanner();
       renderDexsatoContentView();
     }
 
@@ -3268,6 +3457,7 @@
       if(view !== "dashboard" && view !== "content" && view !== "videos") return;
       state.isteriView = view;
       saveState();
+      renderPlanner();
       renderIsteriContentView();
     }
 
